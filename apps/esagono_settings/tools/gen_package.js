@@ -31,6 +31,7 @@ const STRINGS_RO = { SID_ESG_TITLE: 'Esagono' };
 
 /* the one screen: title, status line, a button per setting (settings_model.js ROWS) */
 const BUTTONS = [
+    [28, 'esgDashboard', 'Open graphic dashboard (preview)'],
     [21, 'esgMode', 'Drive mode'],
     [22, 'esgRedline', 'Redline'],
     [23, 'esgFlash', 'Shift flash'],
@@ -123,7 +124,7 @@ write('package.json', {
         latencyClass: 'FOREGROUND', loggingId: 'ESGS', userLoginRequired: false, backgroundPriority: 150,
         someipManifest: 'manifest.json',
     },
-    files: ['config', 'rhmiData', 'package.json', 'permissions.json', 'javascript', 'manifest.json', 'LICENSE'],
+    files: ['config', 'rhmiData', 'package.json', 'permissions.json', 'javascript', 'manifest.json', 'LICENSE', 'FONT-LICENSE.txt'],
     dependencies: { 'oap-sdk': '24.10.2' },
     engines: { node: '>=8.7.0' },
     author: 'Esagono',
@@ -188,4 +189,6 @@ write('permissions.json', {
 });
 write('config/base.json', {});
 fs.copyFileSync(path.join(ROOT, '..', '..', 'LICENSE'), path.join(PKG, 'LICENSE'));
+fs.copyFileSync(path.join(ROOT, 'FONT-LICENSE.txt'), path.join(PKG, 'FONT-LICENSE.txt'));
 console.log('wrote ' + PKG);
+

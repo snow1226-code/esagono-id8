@@ -1,12 +1,15 @@
 {
   "schema": 1,
   "id": "esagono_settings",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "tree": "package",
   "modules": [
     "src/esagono_settings.js",
     "src/ctl_client.js",
-    "src/settings_model.js"
+    "src/settings_model.js",
+    "src/dashboard.js",
+    "src/dashboard_draw.js",
+    "src/dashboard_font.js"
   ],
   "sdk": [
     "oap-sdk/src/core/OnlineApp.js",

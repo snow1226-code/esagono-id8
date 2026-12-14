@@ -45,7 +45,7 @@ async function scenario(mode) {
         close() {}
     }
     const logger = { info() {}, warn(m) { log.push(m); }, error(m) { throw new Error(m); } };
-    vm.runInNewContext(src, {require: p => p.includes('OnlineApp') ? App : p.includes('logging') ? {getSDKLogger: () => logger} : p.includes('ctl_client') ? {CtlClient: Ctl} : model, Promise, setTimeout, clearTimeout, Date, console, process});
+    vm.runInNewContext(src, {require: p => p.includes('OnlineApp') ? App : p.includes('logging') ? {getSDKLogger: () => logger} : p.includes('ctl_client') ? {CtlClient: Ctl} : p.includes('dashboard.js') ? require('../src/dashboard.js') : model, Promise, setTimeout, clearTimeout, Date, console, process});
     await pause();
     assert.strictEqual(log.filter(x => x === 'initialized').length, 1, mode);
     if (mode === 'background') {
@@ -80,3 +80,4 @@ async function scenario(mode) {
     for (const mode of ['foreground','early-event','background']) await scenario(mode);
     console.log('OK: foreground fallback, early event, delayed background-to-foreground, wide primary values, no startup setting writes');
 })().catch(e => { console.error(e); process.exitCode = 1; });
+

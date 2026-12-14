@@ -11,6 +11,7 @@ const OnlineApp = require('oap-sdk/src/core/OnlineApp.js');
 const logging = require('oap-sdk/src/logging/logging');
 const { CtlClient } = require('./ctl_client.js');
 const model = require('./settings_model.js');
+const { Dashboard } = require('./dashboard.js');
 
 const logger = logging.getSDKLogger();
 
@@ -45,6 +46,12 @@ class EsagonoSettings extends OnlineApp {
         this._opening = null;
         this._screenSetup = null;
         this._mapped = false;
+        this._dashboardNote = '';
+        this._dashboard = new Dashboard({
+            visible: () => this._visible && !this._shutdown,
+            press: row => this._press(row, 0, true),
+            status: note => { this._dashboardNote = note; this._render(); }
+        });
 
         this._ctl.on('up', () => { this._connected = true; logger.info('connected to the Esagono service'); this._render(); });
         this._ctl.on('down', () => { this._connected = false; this._reply = null; logger.info('Esagono service not reachable'); this._render(); });
@@ -61,7 +68,7 @@ class EsagonoSettings extends OnlineApp {
     }
 
     async _init() {
-        logger.info('Esagono Settings ID8 community 0.1.2 starting');
+        logger.info('Esagono Settings ID8 community 0.1.3 starting');
         this._ctl.connect();
         const data = this.getVisibilityData && this.getVisibilityData();
         const reason = (data && data.reason) || this.startReason;
@@ -104,6 +111,14 @@ class EsagonoSettings extends OnlineApp {
         this._state = rhmi.getByName(STATE);
         if (!this._state) return Promise.reject(new Error('uiDescription has no ' + STATE));
         this._comps[STATUS] = rhmi.getByName(STATUS);
+        const graphic = rhmi.getByName('esgDashboard');
+        const openGraphic = () => {
+            if (!this._visible || this._shutdown) return;
+            this._dashboardNote = '';
+            this._dashboard.update(this._reply,this._connected);
+            this._dashboard.start();
+        };
+        if (graphic) graphic.on('action', openGraphic);
         model.ROWS.forEach((row) => {
             const comp = rhmi.getByName(row.name);
             if (!comp) { logger.warn('uiDescription has no ' + row.name); return; }
@@ -113,6 +128,7 @@ class EsagonoSettings extends OnlineApp {
         });
         // presses can also arrive as the application's raw userEvent; _press keeps one of a pair
         rhmi.on('userEvent', (ev) => {
+            if (ev && ev.eventType === 'ACTION' && graphic && Number(ev.sourceId) === Number(graphic.getId()) && !this._byId[Number(ev.sourceId)]) { openGraphic(); return; }
             const row = ev && ev.eventType === 'ACTION' && this._byId[Number(ev.sourceId)];
             if (row) this._press(row, Number((ev.parameterMap || {})[ROW_KEY]) || 0);
         });
@@ -164,13 +180,15 @@ class EsagonoSettings extends OnlineApp {
             this._ctl.request({ op: 'get' });
             this._ctl.watch(1000);          // the status line's live rpm while the screen is up
             this._render();
-        } else this._ctl.watch(0);
+        } else { this._dashboard.stop(); this._ctl.watch(0); }
         const reports = visible ? [this.registerActive(), this.registerHmiVisible()]
             : [this.unregisterHmiVisible(), this.registerInactive()];
         reports.forEach((r) => Promise.resolve(r).catch((err) => logger.warn('app status report failed: ' + (err && err.message))));
     }
 
-    _press(row) {
+    _press(row, rowIndex, fromDashboard) {
+        if (this._dashboard.active && !fromDashboard) return;
+        if (fromDashboard && !this._dashboard.usable()) return;
         const now = Date.now();
         if (now - (this._lastPress[row.name] || 0) < 400) return;     // the same press by both paths
         this._lastPress[row.name] = now;
@@ -192,8 +210,9 @@ class EsagonoSettings extends OnlineApp {
     }
 
     _render() {
+        this._dashboard.update(this._reply,this._connected);
         if (!this.rhmiApplication || !this._state) return;
-        this._set(STATUS, 'Text', model.statusText(this._reply, this._connected), 'Text');
+        this._set(STATUS, 'Text', (this._dashboardNote ? this._dashboardNote + ' | ' : '') + model.statusText(this._reply, this._connected), 'Text');
         const s = this._reply && this._reply.settings;
         model.ROWS.forEach((row) => {
             const v = s ? row.value(s) : '';
@@ -209,6 +228,7 @@ class EsagonoSettings extends OnlineApp {
     _stop(reason) {
         if (this._shutdown) return this._shutdown;
         logger.info('shutting down (' + reason + ')');
+        this._dashboard.stop();
         this._ctl.close();
         this._shutdown = Promise.resolve()
             .then(() => this.destroyBundles().catch((err) => logger.info('destroyBundles: ' + (err && err.message))))
@@ -222,3 +242,4 @@ app.start().then(() => app._init()).catch((err) => {
     // stays up so the manager can stop or restart it
     logger.error('failed to start: ' + (err && err.message));
 });
+
