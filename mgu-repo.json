@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "components": [
+    {
+      "build": "unit",
+      "description": "Experimental community correction for the ID8 Settings screen. Requires existing Esagono Cluster; does not replace or install the cluster service.",
+      "id": "esagono_settings",
+      "kind": "app",
+      "mguHmi": [
+        "ID8"
+      ],
+      "path": "apps/esagono_settings",
+      "requires": {
+        "esagono-cluster": "0.2.0"
+      },
+      "title": "Esagono Settings (ID8 community fix)",
+      "uninstallable": true,
+      "version": "0.1.1"
+    }
+  ]
+}
