@@ -20,7 +20,7 @@ class Dashboard{
    s.on('data',b=>{if(this.sock!==s)return;try{this.data(b);}catch(e){this.stop('Graphics unavailable');}});
    s.on('error',()=>{if(this.sock===s)this.stop('Renderer unavailable');});
    s.on('close',()=>{if(this.sock===s)this.stop('Renderer disconnected');});
-   this.timeout=setTimeout(()=>{if(!this.onScreen)this.stop('Native view: graphics unavailable');},3500);
+   this.timeout=setTimeout(()=>{if(!this.onScreen)this.stop(this.ready?'Native view: no visible frame':'Native view: renderer handshake timeout');},5000);
  }
  send(t,p){if(this.sock&&!this.sock.destroyed)this.sock.write(frame(t,p));}
  data(b){this.buf=Buffer.concat([this.buf,b]);while(this.buf.length>=8){const t=this.buf.readUInt32LE(0),n=this.buf.readUInt32LE(4);if(n>1024*1024)throw Error('frame too large');if(this.buf.length<8+n)return;const p=this.buf.slice(8,8+n);this.buf=this.buf.slice(8+n);this.event(t,p);if(!this.sock)return;}}
@@ -38,18 +38,21 @@ class Dashboard{
      [scale,(pw-gfx.W*scale)/2,(a.h-gfx.H*scale)/2].forEach((v,i)=>place.writeFloatLE(v,16+i*4));
      this.ready=true;this.send(X.MODE,words([1]));this.send(2,place);this.send(4,Buffer.concat([words([gfx.ATLAS,gfx.font.width,gfx.font.height]),zlib.inflateSync(Buffer.from(gfx.font.alpha,'base64'))]));
      this.send(12,words([5]));
-     if(this.front)this.show();
+     // Renderer 0.6.34 emits its initial X_STATE on SHOW or a drawn frame, not PLACE.
+     // Its required non-root foreground gate independently hides our layer until our uid is in front.
+     this.show();
    }else if(t===X.STATE&&p.length>=12){
      this.front=!!p.readUInt32LE(8);this.onScreen=!!p.readUInt32LE(4);
      if(!this.front&&this.active){this.stop('Native settings');return;}
-     if(this.front&&this.ready&&!this.active)this.show();
+     if(p.readUInt32LE(0)!==1&&this.active){this.stop('Native view: unexpected renderer mode');return;}
      if(this.active&&this.onScreen&&!this.grabbed){
        clearTimeout(this.timeout);this.grabbed=true;
        // Only knob and press; tilt/back remain native. Touch claims only on visible app controls.
        let claims=[words([gfx.targets.length])];gfx.targets.forEach(r=>claims.push(floats([r.x,r.y,r.w,r.h])));this.send(9,Buffer.concat(claims));this.send(X.GRAB,words([1,3]));
      }else if(this.active&&!this.onScreen&&this.grabbed){this.stop('Native settings');}
    }else if(t===102){if(this.active&&this.front&&this.opts.visible())this.paint();}
-   else if(t===103||t===106){this.stop('Native settings');}
+   else if(t===103){const reason=p.toString('utf8').replace(/[\x00-\x1f\x7f]/g,' ').slice(0,100);this.stop('Graphics error: '+reason);}
+   else if(t===106){this.stop('Native settings');}
    else if(t===105&&p.length>=12&&this.usable()){
      const phase=p.readUInt32LE(0),i=gfx.hit(p.readFloatLE(4),p.readFloatLE(8));
      if(phase===1)this.down=i;
@@ -66,11 +69,11 @@ class Dashboard{
  }
  usable(){return this.active&&this.front&&this.onScreen&&this.grabbed&&this.opts.visible();}
  show(){
-   if(!this.sock||!this.ready||!this.front||!this.opts.visible())return;
-   this.active=true;this.paint();this.send(3,words([1]));
-   this.heartbeat=setInterval(()=>{if(!this.opts.visible()||!this.front){this.stop('Native settings');return;}if(this.grabbed)this.send(X.GRAB,words([1,3]));this.paint();},500);
+   if(!this.sock||!this.ready||this.active||!this.opts.visible())return;
+   this.active=true;this.paint(true);this.send(3,words([1]));
+   this.heartbeat=setInterval(()=>{if(!this.opts.visible()){this.stop('Native settings');return;}if(this.grabbed&&this.front)this.send(X.GRAB,words([1,3]));this.paint();},500);
  }
- paint(){if(!this.active||!this.front||!this.opts.visible())return;const u=gfx.draw(this.reply,this.connected,this.selected,model);this.send(7,Buffer.from(u.buffer,u.byteOffset,u.byteLength));}
+ paint(initial=false){if(!this.active||(!initial&&!this.front)||!this.opts.visible())return;const u=gfx.draw(this.reply,this.connected,this.selected,model);this.send(7,Buffer.from(u.buffer,u.byteOffset,u.byteLength));}
  update(reply,connected){this.reply=reply;this.connected=connected;}
  activate(i){if(!this.usable())return;const t=gfx.targets[i];if(!t)return;if(t.name==='native'){this.stop('Native settings');return;}
    const row=model.ROWS.find(r=>r.name===t.name);
