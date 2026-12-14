@@ -1,6 +1,6 @@
 {
   "name": "esagono_settings",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Settings for the Esagono cluster widget: drive mode colours, redline, shift flash, scale, backdrop and demo",
   "private": false,
   "main": "javascript/runner.js",

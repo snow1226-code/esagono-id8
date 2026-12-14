@@ -61,7 +61,7 @@ class EsagonoSettings extends OnlineApp {
     }
 
     async _init() {
-        logger.info('Esagono Settings ID8 community 0.1.1 starting');
+        logger.info('Esagono Settings ID8 community 0.1.2 starting');
         this._ctl.connect();
         const data = this.getVisibilityData && this.getVisibilityData();
         const reason = (data && data.reason) || this.startReason;
@@ -196,10 +196,12 @@ class EsagonoSettings extends OnlineApp {
         this._set(STATUS, 'Text', model.statusText(this._reply, this._connected), 'Text');
         const s = this._reply && this._reply.settings;
         model.ROWS.forEach((row) => {
-            this._set(row.name, 'PrimaryText', row.label, 'Text');
             const v = s ? row.value(s) : '';
-            this._set(row.name, 'FrequencyText', v, 'Text');
-            this._set(row.name, 'FrequencyVisible', !!v, 'Bool');
+            // ID8's media-entry frequency slot is too narrow for these settings.
+            // Use the wide primary cell, keeping the native row and its action.
+            this._set(row.name, 'PrimaryText', v ? row.label + ': ' + v : row.label, 'Text');
+            this._set(row.name, 'FrequencyText', '', 'Text');
+            this._set(row.name, 'FrequencyVisible', false, 'Bool');
         });
         Promise.resolve(this.rhmiApplication.flush && this.rhmiApplication.flush()).catch(() => { /* next render */ });
     }
